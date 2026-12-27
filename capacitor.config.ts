@@ -38,6 +38,15 @@ const config: CapacitorConfig = {
     hostname: 'ssretailattandance.netlify.app',
     androidScheme: 'https',
   },
+  plugins: {
+    // Without 'phone.com' the plugin rejects every phone sign-in as "provider
+    // not enabled". skipNativeAuth: the Firebase JS SDK holds the session
+    // (see src/services/nativePhoneAuth.ts).
+    FirebaseAuthentication: {
+      skipNativeAuth: true,
+      providers: ['phone.com'],
+    },
+  },
   android: {
     // Required by @capgo/background-geolocation (and its predecessor,
     // @capacitor-community/background-geolocation, which had the same

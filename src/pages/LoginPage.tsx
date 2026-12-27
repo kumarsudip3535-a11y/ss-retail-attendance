@@ -222,7 +222,9 @@ export default function LoginPage() {
       } else {
         teardownRecaptcha()
       }
-      setErrorMessage('Something went wrong. Please try again.')
+      // In the Android app, show the reason so a screenshot is enough to fix it.
+      const reason = isNativeAndroid() && error instanceof Error ? ` (${error.message})` : ''
+      setErrorMessage(`Something went wrong. Please try again.${reason}`)
     } finally {
       setSubmitting(false)
       sendInFlightRef.current = false
