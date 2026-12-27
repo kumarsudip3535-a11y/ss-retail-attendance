@@ -32,6 +32,13 @@ export function parseMonthRequest(text: string, today: string): { kind: 'payroll
   return { kind, month }
 }
 
+/** "employees", "staff list", "total employee number with name" -> true. */
+export function isStaffListRequest(text: string): boolean {
+  const words = text.toLowerCase().replace(/[^a-z ]+/g, ' ').trim().split(/\s+/)
+  const allowed = ['total', 'employee', 'employees', 'staff', 'number', 'no', 'count', 'name', 'names', 'list', 'with', 'and', 'of', 'all', 'show', 'give', 'me', 'how', 'many']
+  return !/\d/.test(text) && words.some((w) => /^(employees?|staff)$/.test(w)) && words.every((w) => allowed.includes(w))
+}
+
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 export function parseMessage(line: string, people: Person[], today: string): Parsed {
@@ -67,7 +74,7 @@ export function parseMessage(line: string, people: Person[], today: string): Par
   const found: Person[] = []
   for (const p of people) {
     for (const key of [p.name, p.code]) {
-      if (key && take(new RegExp(` ${esc(key.toLowerCase().trim())} `))) { found.push(p); break }
+      if (key && take(new RegExp(` ${esc(key.toLowerCase().replace(/[.\s-]+/g, ' ').trim())} `))) { found.push(p); break }
     }
   }
   const first = (p: Person) => p.name.toLowerCase().trim().split(/\s+/)[0]
@@ -78,7 +85,7 @@ export function parseMessage(line: string, people: Person[], today: string): Par
   }
   const everyone = !found.length && !!take(/ (all|sab) /)
   if (everyone) found.push(...people)
-  if (!found.length) return { ok: false, error: 'I could not find an employee name.' }
+  if (!found.length) return { ok: false, error: `I could not find an employee name. I know: ${people.map((p) => p.name).join(', ') || 'nobody'}` }
 
   let status: 'present' | 'absent' | null = null
   if (take(/ (absent|nahi aaya|nahin aaya|not present) /)) status = 'absent'

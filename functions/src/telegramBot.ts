@@ -4,7 +4,7 @@ import { logger } from 'firebase-functions'
 import { getFirestore, Timestamp, FieldValue } from 'firebase-admin/firestore'
 import { toISTDateKey, istDayRange } from './geo'
 import { daysCounted, leaveCut, PAID_LEAVES } from './telegramPay'
-import { parseMessage, parseMonthRequest, type Person, type Entry } from './telegramParser'
+import { isStaffListRequest, parseMessage, parseMonthRequest, type Person, type Entry } from './telegramParser'
 
 const botToken = defineSecret('TELEGRAM_BOT_TOKEN')
 const webhookSecret = defineSecret('TELEGRAM_WEBHOOK_SECRET')
@@ -19,7 +19,7 @@ Ramesh advance 6000 emi 3
 Ramesh present, petrol 300
 all present
 Add "yesterday" or a date like 24/12.
-"report" or "report November" = totals.
+"employees" = staff list.\n"report" or "report November" = totals.
 "payroll December" = salary after advances. "undo" = remove the last message's entries.`
 
 type Staff = Person & { lat: number; lng: number; salary: number }
@@ -28,7 +28,7 @@ async function loadStaff(): Promise<Staff[]> {
   const snap = await getFirestore().collection('employees').get()
   return snap.docs
     .map((d) => ({ id: d.id, ...d.data() }) as any)
-    .filter((e) => !e.disabled && e.role !== 'admin')
+    .filter((e) => !e.disabled)
     .map((e) => ({ id: e.id, name: String(e.name), code: e.employeeId, lat: e.officeLat ?? 0, lng: e.officeLng ?? 0, salary: e.baseSalary ?? 0 }))
 }
 
@@ -190,7 +190,10 @@ export const telegramBot = onRequest(
         else {
           const staff = await loadStaff()
           const ask = parseMonthRequest(text, today)
-          if (ask) await reply(ask.kind === 'payroll' ? await payroll(staff, ask.month, today) : await report(staff, ask.month))
+          if (isStaffListRequest(text)) {
+            const names = staff.map((p, i) => `${i + 1}. ${p.name}${p.code ? ` (${p.code})` : ''}`)
+            await reply(`Total employees: ${staff.length}\n${names.join('\n')}`)
+          } else if (ask) await reply(ask.kind === 'payroll' ? await payroll(staff, ask.month, today) : await report(staff, ask.month))
           else {
             const out: string[] = []
             const paths: string[] = []
