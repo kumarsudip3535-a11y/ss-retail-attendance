@@ -2,8 +2,10 @@ name: Build Android APK
 
 # Runs on every push to main. Builds the web app, syncs it into the native
 # Android project, compiles a debug APK, and commits it into
-# public/downloads/ so Netlify picks it up on its next deploy and serves it
-# at https://ssretailattandance.netlify.app/downloads/ss-retail-attendance.apk
+# android-releases/ (NOT public/ — Cloudflare Pages rejects any deployed
+# file over 25 MiB, and this APK is ~40 MiB). The app's download link
+# instead points straight at this file's raw GitHub URL:
+# https://raw.githubusercontent.com/kumarsudip3535-a11y/ss-retail-attendance/main/android-releases/ss-retail-attendance.apk
 #
 # This is a DEBUG build (installable and fully functional, just not signed
 # for the Play Store). That's fine for direct-download/internal use. If you
@@ -64,16 +66,16 @@ jobs:
         working-directory: android
         run: ./gradlew assembleDebug --no-daemon
 
-      - name: Copy APK into public downloads folder
+      - name: Copy APK into android-releases folder
         run: |
-          mkdir -p public/downloads
-          cp android/app/build/outputs/apk/debug/app-debug.apk public/downloads/ss-retail-attendance.apk
+          mkdir -p android-releases
+          cp android/app/build/outputs/apk/debug/app-debug.apk android-releases/ss-retail-attendance.apk
 
       - name: Commit and push the built APK
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add public/downloads/ss-retail-attendance.apk
+          git add android-releases/ss-retail-attendance.apk
           if git diff --cached --quiet; then
             echo "APK unchanged, nothing to commit."
           else

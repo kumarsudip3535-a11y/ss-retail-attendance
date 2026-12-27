@@ -491,7 +491,9 @@ export default function LoginPage() {
                 inside the native Android app itself, since that IS the app. */}
             {!isNativeAndroid() && (
               <a
-                href="/downloads/ss-retail-attendance.apk"
+                href="https://raw.githubusercontent.com/kumarsudip3535-a11y/ss-retail-attendance/main/android-releases/ss-retail-attendance.apk"
+                target="_blank"
+                rel="noopener noreferrer"
                 className="font-medium text-brand-600 hover:text-brand-700 underline underline-offset-2"
               >
                 Download Android App
