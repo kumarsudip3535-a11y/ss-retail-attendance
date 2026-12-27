@@ -1,3 +1,4 @@
+import AppVersion from '@/components/AppVersion'
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
@@ -485,7 +486,7 @@ export default function LoginPage() {
                 <rect x="5" y="11" width="14" height="10" rx="2" />
                 <path d="M8 11V7a4 4 0 018 0v4" />
               </svg>
-              Secured with OTP
+              Secured with OTP · <AppVersion />
             </span>
             {/* Only shown on the plain website — pointless (and confusing)
                 inside the native Android app itself, since that IS the app. */}

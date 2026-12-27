@@ -1,29 +1,10 @@
-import { useEffect, useState } from 'react'
-import { isNativeAndroid } from '@/services/platform'
-
-const RELEASES = 'https://raw.githubusercontent.com/kumarsudip3535-a11y/ss-retail-attendance/main/android-releases'
-const INSTALLED_BUILD = Number(import.meta.env.VITE_APP_BUILD ?? 0)
+import { useState } from 'react'
+import { INSTALLED_BUILD, RELEASES, useLatestBuild } from '@/hooks/useAppVersion'
 
 /** Android app only: offers the newer APK. The website updates by itself. */
 export default function UpdatePrompt() {
-  const [latest, setLatest] = useState(0)
+  const latest = useLatestBuild()
   const [dismissed, setDismissed] = useState(false)
-
-  useEffect(() => {
-    if (!isNativeAndroid() || !INSTALLED_BUILD) return
-    function check() {
-      if (document.visibilityState !== 'visible') return
-      fetch(`${RELEASES}/version.json?t=${Date.now()}`, { cache: 'no-store' })
-        .then((res) => (res.ok ? res.json() : null))
-        .then((data) => {
-          if (typeof data?.build === 'number') setLatest(data.build)
-        })
-        .catch(() => {}) // offline: try again next time the app is opened
-    }
-    check()
-    document.addEventListener('visibilitychange', check)
-    return () => document.removeEventListener('visibilitychange', check)
-  }, [])
 
   if (dismissed || latest <= INSTALLED_BUILD) return null
 

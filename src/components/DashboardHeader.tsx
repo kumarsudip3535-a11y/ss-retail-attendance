@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useAuth } from '@/context/AuthContext'
 import { signOut } from '@/services/authService'
+import AppVersion from '@/components/AppVersion'
 import ConfirmDialog from '@/components/ConfirmDialog'
 
 export default function DashboardHeader() {
@@ -16,7 +17,7 @@ export default function DashboardHeader() {
             alt="SS Retail Services"
             className="h-8 w-auto drop-shadow-[0_4px_8px_rgba(67,56,202,0.25)] transition-transform duration-500 hover:[transform:perspective(400px)_rotateY(-18deg)_scale(1.05)]"
           />
-          <p className="text-xs text-slate-400 mt-0.5">Attendance System</p>
+          <p className="text-xs text-slate-400 mt-0.5">Attendance System · <AppVersion /></p>
         </div>
 
         <div className="flex items-center gap-3">
