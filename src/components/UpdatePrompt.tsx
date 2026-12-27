@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { createPortal } from 'react-dom'
 import { INSTALLED_BUILD, RELEASES, useLatestBuild } from '@/hooks/useAppVersion'
 
 /** Android app only: offers the newer APK. The website updates by itself. */
@@ -8,7 +9,8 @@ export default function UpdatePrompt() {
 
   if (dismissed || latest <= INSTALLED_BUILD) return null
 
-  return (
+  // Rendered on <body>: "#root > *" in index.css would override position: fixed.
+  return createPortal(
     <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-slate-900/50 px-6">
       <div className="w-full max-w-sm rounded-2xl bg-white p-6 text-center shadow-xl">
         <h2 className="text-lg font-semibold text-slate-800">New version available</h2>
@@ -25,6 +27,7 @@ export default function UpdatePrompt() {
           Later
         </button>
       </div>
-    </div>
+    </div>,
+    document.body
   )
 }
