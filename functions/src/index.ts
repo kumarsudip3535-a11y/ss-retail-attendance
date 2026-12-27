@@ -628,3 +628,6 @@ export const onEmployeeCreated = onDocumentCreated(
     }
   }
 )
+
+// Telegram bot for attendance, advances and expenses
+export { telegramBot } from './telegramBot'
