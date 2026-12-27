@@ -7,15 +7,25 @@ name: Build Android APK
 # instead points straight at this file's raw GitHub URL:
 # https://raw.githubusercontent.com/kumarsudip3535-a11y/ss-retail-attendance/main/android-releases/ss-retail-attendance.apk
 #
-# This is a DEBUG build (installable and fully functional, just not signed
-# for the Play Store). That's fine for direct-download/internal use. If you
-# ever want a Play Store release build, that needs a signing keystore set up
-# separately — ask and it can be added as a follow-up phase.
+# With the ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD secrets set, the
+# APK is signed with the permanent key and android-releases/version.json is
+# updated, which makes installed apps show "New version available". Without
+# them it builds a debug APK as before and no one is prompted.
 
 on:
   push:
     branches: [main]
+    # Bot and database changes do not need a new app on employees' phones.
+    paths-ignore:
+      - 'functions/**'
+      - 'firestore.rules'
+      - 'firestore.indexes.json'
+      - '**.md'
   workflow_dispatch: {}
+
+concurrency:
+  group: build-apk
+  cancel-in-progress: true
 
 permissions:
   contents: write
@@ -23,6 +33,9 @@ permissions:
 jobs:
   build-apk:
     runs-on: ubuntu-latest
+    env:
+      APP_BUILD: ${{ github.run_number }}
+      SIGNED: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && secrets.ANDROID_KEYSTORE_PASSWORD != '' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -55,6 +68,7 @@ jobs:
           VITE_FIREBASE_STORAGE_BUCKET: ${{ secrets.VITE_FIREBASE_STORAGE_BUCKET }}
           VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.VITE_FIREBASE_MESSAGING_SENDER_ID }}
           VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
+          VITE_APP_BUILD: ${{ github.run_number }}
 
       - name: Sync Capacitor Android project
         run: npx cap sync android
@@ -62,23 +76,36 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x android/gradlew
 
-      - name: Build debug APK
+      - name: Build signed APK
+        if: env.SIGNED == 'true'
         working-directory: android
-        run: ./gradlew assembleDebug --no-daemon
-
-      - name: Copy APK into android-releases folder
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
-          mkdir -p android-releases
-          cp android/app/build/outputs/apk/debug/app-debug.apk android-releases/ss-retail-attendance.apk
+          echo "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/release.p12"
+          ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/release.p12" ./gradlew assembleRelease --no-daemon
+          mkdir -p ../android-releases
+          cp app/build/outputs/apk/release/app-release.apk ../android-releases/ss-retail-attendance.apk
+          echo "{\"build\": $APP_BUILD}" > ../android-releases/version.json
+
+      - name: Build debug APK (no signing key saved yet)
+        if: env.SIGNED != 'true'
+        working-directory: android
+        run: |
+          ./gradlew assembleDebug --no-daemon
+          mkdir -p ../android-releases
+          cp app/build/outputs/apk/debug/app-debug.apk ../android-releases/ss-retail-attendance.apk
 
       - name: Commit and push the built APK
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add android-releases/ss-retail-attendance.apk
+          git add android-releases
           if git diff --cached --quiet; then
             echo "APK unchanged, nothing to commit."
           else
             git commit -m "Auto-build: update Android APK"
+            git pull --rebase
             git push
           fi
