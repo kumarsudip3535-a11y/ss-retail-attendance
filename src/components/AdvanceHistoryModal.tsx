@@ -29,8 +29,8 @@ export default function AdvanceHistoryModal({ employee, advances, onClose, onGiv
     .reduce((sum, a) => sum + a.remainingBalance, 0)
 
   return createPortal(
-    <div className="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-sm flex items-center justify-center px-4 py-8 overflow-y-auto">
-      <div className="w-full max-w-lg rounded-2xl bg-white shadow-lg p-6 modal-3d">
+    <div className="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-sm flex items-start justify-center px-4 py-8 overflow-y-auto">
+      <div className="w-full max-w-lg rounded-2xl bg-white shadow-lg p-6 modal-3d max-h-[85vh] overflow-y-auto">
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 className="text-lg font-semibold text-slate-800">

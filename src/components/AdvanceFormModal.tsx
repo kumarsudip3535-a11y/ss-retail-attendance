@@ -88,8 +88,8 @@ export default function AdvanceFormModal({
   }
 
   return createPortal(
-    <div className="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-sm flex items-center justify-center px-4 py-8 overflow-y-auto">
-      <div className="w-full max-w-md rounded-2xl bg-white shadow-lg p-6 modal-3d">
+    <div className="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-sm flex items-start justify-center px-4 py-8 overflow-y-auto">
+      <div className="w-full max-w-md rounded-2xl bg-white shadow-lg p-6 modal-3d max-h-[85vh] overflow-y-auto">
         <h2 className="text-lg font-semibold text-slate-800">Give Advance</h2>
         <p className="mt-1 text-xs text-slate-400">
           Recorded separately from travel reimbursement — this only affects the Payroll page's salary math.
