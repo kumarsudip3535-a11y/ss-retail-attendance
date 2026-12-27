@@ -8,6 +8,7 @@ const tabs = [
   { to: '/admin/vehicles', label: 'Vehicles', icon: TruckIcon, end: false },
   { to: '/admin/claims', label: 'Claims', icon: ReceiptIcon, end: false },
   { to: '/admin/payroll', label: 'Payroll', icon: WalletIcon, end: false },
+  { to: '/admin/expenses', label: 'Expenses', icon: ReceiptIcon, end: false },
   { to: '/admin/travel-reports', label: 'Travel Reports', icon: ChartIcon, end: false },
   { to: '/admin/data-review', label: 'Data Review', icon: FlagAlertIcon, end: false },
   { to: '/admin/reports', label: 'Reports', icon: ChartIcon, end: false },

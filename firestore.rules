@@ -259,6 +259,10 @@ service cloud.firestore {
     match /advances/{advanceId} {
       allow read, write: if isAdmin();
     }
+    // Written by the Telegram bot (Admin SDK); admins view and delete here.
+    match /expenses/{expenseId} {
+      allow read, delete: if isAdmin();
+    }
     match /payrollRecords/{recordId} {
       allow read, write: if isAdmin();
     }

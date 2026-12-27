@@ -19,6 +19,7 @@ import VehicleManagementPage from '@/pages/VehicleManagementPage'
 import TravelClaimPage from '@/pages/TravelClaimPage'
 import AdminClaimsQueuePage from '@/pages/AdminClaimsQueuePage'
 import AdminPayrollPage from '@/pages/AdminPayrollPage'
+import AdminExpensesPage from '@/pages/AdminExpensesPage'
 import TravelReportsPage from '@/pages/TravelReportsPage'
 import DataReviewQueuePage from '@/pages/DataReviewQueuePage'
 
@@ -93,6 +94,15 @@ function App() {
               element={
                 <ProtectedRoute requiredRole="admin">
                   <AdminPayrollPage />
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="/admin/expenses"
+              element={
+                <ProtectedRoute requiredRole="admin">
+                  <AdminExpensesPage />
                 </ProtectedRoute>
               }
             />
