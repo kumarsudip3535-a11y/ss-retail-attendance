@@ -5,6 +5,7 @@ import { getFirestore, Timestamp, FieldValue } from 'firebase-admin/firestore'
 import { toISTDateKey, istDayRange } from './geo'
 import { askGemini } from './telegramAi'
 import { daysCounted, leaveCut, PAID_LEAVES } from './telegramPay'
+import { buildDailySummary } from './telegramDaily'
 import { isStaffListRequest, parseMessage, parseMonthRequest, type Person, type Entry } from './telegramParser'
 
 const botToken = defineSecret('TELEGRAM_BOT_TOKEN')
@@ -21,7 +22,7 @@ Ramesh advance 6000 emi 3
 Ramesh present, petrol 300
 all present
 Add "yesterday" or a date like 24/12.
-"employees" = staff list.\n"report" or "report November" = totals.
+"employees" = staff list.\n"today" = today's summary (also sent automatically every day at 8 PM).\n"report" or "report November" = totals.
 "payroll December" = salary after advances. "undo" = remove the last message's entries.`
 
 type Staff = Person & { lat: number; lng: number; salary: number }
@@ -223,6 +224,7 @@ export const telegramBot = onRequest(
 
         if (command === 'start' || command === 'help') await reply(HELP)
         else if (command === 'undo') await reply(await undo(chatId))
+        else if (['today', 'summary', 'aaj'].includes(command)) await reply(await buildDailySummary(today))
         else if (YES.test(command) || NO.test(command)) {
           if (!pending) await reply('Nothing is waiting to be saved.')
           else if (NO.test(command)) await reply('Cancelled. Nothing saved.')
