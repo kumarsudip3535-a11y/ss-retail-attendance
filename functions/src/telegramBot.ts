@@ -6,6 +6,7 @@ import { toISTDateKey, istDayRange } from './geo'
 import { askGemini } from './telegramAi'
 import { daysCounted, leaveCut, PAID_LEAVES } from './telegramPay'
 import { buildDailySummary } from './telegramDaily'
+import { handlePunchOutCallback } from './telegramAlerts'
 import { isStaffListRequest, parseMessage, parseMonthRequest, type Person, type Entry } from './telegramParser'
 
 const botToken = defineSecret('TELEGRAM_BOT_TOKEN')
@@ -192,6 +193,31 @@ export const telegramBot = onRequest(
   async (req, res) => {
     if (req.get('X-Telegram-Bot-Api-Secret-Token') !== webhookSecret.value().trim()) {
       res.sendStatus(403)
+      return
+    }
+    // Button taps from the punch-out question (see telegramAlerts.ts). Owner only.
+    const tap = req.body?.callback_query
+    if (tap) {
+      const api = (method: string, body: object) =>
+        fetch(`https://api.telegram.org/bot${botToken.value().trim()}/${method}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        })
+      try {
+        if (String(tap.from?.id) === ownerId.value().trim() && String(tap.data ?? '').startsWith('po:')) {
+          const text = await handlePunchOutCallback(String(tap.data))
+          await api('answerCallbackQuery', { callback_query_id: tap.id })
+          // No reply_markup here, so the buttons disappear once answered.
+          await api('editMessageText', { chat_id: tap.message.chat.id, message_id: tap.message.message_id, text })
+        } else {
+          await api('answerCallbackQuery', { callback_query_id: tap.id, text: 'Not allowed.' })
+        }
+      } catch (error) {
+        logger.error('telegramBot button failed', error)
+        await api('answerCallbackQuery', { callback_query_id: tap.id, text: 'Something went wrong. Try again.' })
+      }
+      res.sendStatus(200)
       return
     }
     const message = req.body?.message
