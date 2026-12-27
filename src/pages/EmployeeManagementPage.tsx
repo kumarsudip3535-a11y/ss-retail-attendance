@@ -200,6 +200,7 @@ export default function EmployeeManagementPage() {
       {showForm && (
         <EmployeeFormModal
           employee={editingEmployee}
+          existingEmployeeIds={employees.map((emp) => emp.employeeId)}
           onClose={() => setShowForm(false)}
           onSaved={loadEmployees}
         />
