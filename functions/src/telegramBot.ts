@@ -3,12 +3,14 @@ import { defineSecret } from 'firebase-functions/params'
 import { logger } from 'firebase-functions'
 import { getFirestore, Timestamp, FieldValue } from 'firebase-admin/firestore'
 import { toISTDateKey, istDayRange } from './geo'
+import { askGemini } from './telegramAi'
 import { daysCounted, leaveCut, PAID_LEAVES } from './telegramPay'
 import { isStaffListRequest, parseMessage, parseMonthRequest, type Person, type Entry } from './telegramParser'
 
 const botToken = defineSecret('TELEGRAM_BOT_TOKEN')
 const webhookSecret = defineSecret('TELEGRAM_WEBHOOK_SECRET')
 const ownerId = defineSecret('TELEGRAM_OWNER_ID')
+const geminiKey = defineSecret('GEMINI_API_KEY')
 
 const HELP = `Type one employee per line:
 Ramesh present
@@ -139,6 +141,33 @@ async function payroll(staff: Staff[], month: string, today: string): Promise<st
   return `Payroll ${month}\n${lines.join('\n')}\n\nTotal net salary: ₹${Math.round(total * 100) / 100}\nDays counted: ${counted}. Any day with no attendance is absent. ${PAID_LEAVES} leaves free, then salary/30 per day. Expenses are not included.`
 }
 
+type Pending = { dateKey: string; entry: Entry }[]
+const YES = /^(haan|han|ha|yes|y|ok|save|हाँ|हां|हा)[.!]*$/i
+const NO = /^(nahi|nahin|no|n|cancel|नहीं|नही)[.!]*$/i
+
+function describe({ dateKey, entry }: Pending[number]): string {
+  const detail = entry.kind === 'advance' ? `advance ₹${entry.amount}${entry.emiMonths ? ` (${entry.emiMonths} EMIs)` : ''}`
+    : entry.kind === 'expense' ? `${entry.category} ₹${entry.amount}` : entry.kind
+  return `${entry.person.name}: ${detail} (${dateKey})`
+}
+
+async function saveAll(items: Pending, chatId: string, messageId: number, staff: Staff[]): Promise<string> {
+  const out: string[] = []
+  const paths: string[] = []
+  for (const [i, { dateKey, entry }] of items.entries()) {
+    try {
+      const done = await save(entry, dateKey, `tg_${chatId}_${messageId}_ai_${i}`, staff)
+      out.push(`✅ ${done.text} (${dateKey})`)
+      if (done.path) paths.push(done.path)
+    } catch (error) {
+      logger.error('telegramBot save failed', error)
+      out.push(`❌ ${entry.person.name}: could not save ${entry.kind}`)
+    }
+  }
+  if (paths.length) await getFirestore().doc(`telegramState/${chatId}`).set({ paths })
+  return out.join('\n')
+}
+
 async function undo(chatId: string): Promise<string> {
   const db = getFirestore()
   const stateRef = db.doc(`telegramState/${chatId}`)
@@ -158,7 +187,7 @@ async function undo(chatId: string): Promise<string> {
 }
 
 export const telegramBot = onRequest(
-  { region: 'us-central1', invoker: 'public', maxInstances: 1, concurrency: 1, secrets: [botToken, webhookSecret, ownerId] },
+  { region: 'us-central1', invoker: 'public', maxInstances: 1, concurrency: 1, secrets: [botToken, webhookSecret, ownerId, geminiKey] },
   async (req, res) => {
     if (req.get('X-Telegram-Bot-Api-Secret-Token') !== webhookSecret.value().trim()) {
       res.sendStatus(403)
@@ -185,38 +214,47 @@ export const telegramBot = onRequest(
         const text = String(message.text).trim()
         const command = text.toLowerCase().replace(/^\//, '')
         const today = toISTDateKey(new Date(message.date * 1000))
+        // An AI-read entry waits here for "haan". Any other message drops it.
+        const pendingRef = getFirestore().doc(`telegramPending/${chatId}`)
+        const pending = (await pendingRef.get()).data()
+        if (pending) await pendingRef.delete()
+        const staffList = (staff: Staff[]) =>
+          `Total employees: ${staff.length}\n${staff.map((p, i) => `${i + 1}. ${p.name}${p.code ? ` (${p.code})` : ''}`).join('\n')}`
+
         if (command === 'start' || command === 'help') await reply(HELP)
         else if (command === 'undo') await reply(await undo(chatId))
-        else {
+        else if (YES.test(command) || NO.test(command)) {
+          if (!pending) await reply('Nothing is waiting to be saved.')
+          else if (NO.test(command)) await reply('Cancelled. Nothing saved.')
+          else if (message.date - pending.askedAt > 600) await reply('That was more than 10 minutes ago. Send it again.')
+          else await reply(await saveAll(pending.items, chatId, pending.messageId, await loadStaff()))
+        } else {
           const staff = await loadStaff()
           const ask = parseMonthRequest(text, today)
-          if (isStaffListRequest(text)) {
-            const names = staff.map((p, i) => `${i + 1}. ${p.name}${p.code ? ` (${p.code})` : ''}`)
-            await reply(`Total employees: ${staff.length}\n${names.join('\n')}`)
-          } else if (ask) await reply(ask.kind === 'payroll' ? await payroll(staff, ask.month, today) : await report(staff, ask.month))
-          else {
-            const out: string[] = []
-            const paths: string[] = []
-            const lines = text.split('\n').map((l) => l.trim()).filter(Boolean)
-            for (const [i, line] of lines.entries()) {
-              const parsed = parseMessage(line, staff, today)
-              if (!parsed.ok) {
-                out.push(`❌ "${line}" not saved. ${parsed.error}`)
-                continue
-              }
-              for (const [j, entry] of parsed.entries.entries()) {
-                try {
-                  const done = await save(entry, parsed.dateKey, `tg_${chatId}_${message.message_id}_${i}_${j}`, staff)
-                  out.push(`✅ ${done.text} (${parsed.dateKey})`)
-                  if (done.path) paths.push(done.path)
-                } catch (error) {
-                  logger.error('telegramBot save failed', error)
-                  out.push(`❌ ${entry.person.name}: could not save ${entry.kind}`)
-                }
-              }
+          const lines = text.split('\n').map((l) => l.trim()).filter(Boolean)
+          const parsed = lines.map((line) => parseMessage(line, staff, today))
+          if (isStaffListRequest(text)) await reply(staffList(staff))
+          else if (ask) await reply(ask.kind === 'payroll' ? await payroll(staff, ask.month, today) : await report(staff, ask.month))
+          else if (parsed.every((p) => p.ok)) {
+            // Simple commands are saved at once, without AI.
+            const items = parsed.flatMap((p) => (p.ok ? p.entries.map((entry) => ({ dateKey: p.dateKey, entry })) : []))
+            await reply(await saveAll(items, chatId, message.message_id, staff))
+          } else {
+            let answer
+            try {
+              answer = await askGemini(text, staff, today, geminiKey.value().trim())
+            } catch (error) {
+              logger.error('telegramBot Gemini failed', error)
             }
-            if (paths.length) await getFirestore().doc(`telegramState/${chatId}`).set({ paths })
-            await reply(out.join('\n'))
+            const why = parsed.map((p) => (p.ok ? '' : p.error)).filter(Boolean)[0]
+            if (!answer) await reply(`Nothing saved. The AI is not reachable right now. ${why}`)
+            else if (answer.action === 'staff') await reply(staffList(staff))
+            else if (answer.action === 'report') await reply(await report(staff, answer.month))
+            else if (answer.action === 'payroll') await reply(await payroll(staff, answer.month, today))
+            else if (answer.action === 'entries') {
+              await pendingRef.set({ items: answer.items, messageId: message.message_id, askedAt: message.date })
+              await reply(`I understood:\n${answer.items.map(describe).join('\n')}\n\nSave? Reply haan or nahi.`)
+            } else await reply(`Nothing saved. I did not understand that. ${why}`)
           }
         }
       }
