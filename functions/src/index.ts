@@ -633,3 +633,4 @@ export const onEmployeeCreated = onDocumentCreated(
 export { telegramBot } from './telegramBot'
 export { telegramDailySummary } from './telegramDaily'
 export { telegramMorningCheck, telegramPunchOutCheck } from './telegramAlerts'
+export { firestoreDailyBackup } from './backup'

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '@/context/AuthContext'
 import { getAllEmployees } from '@/services/employeeService'
@@ -121,6 +121,8 @@ export default function AdminDashboardPage() {
   const [error, setError] = useState<string | null>(null)
 
   const [searchQuery, setSearchQuery] = useState('')
+  // Filtering waits for typing to settle instead of re-running on every keystroke.
+  const deferredSearch = useDeferredValue(searchQuery)
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
   const [tableDate, setTableDate] = useState(toDateInputValue(new Date()))
 
@@ -209,15 +211,15 @@ export default function AdminDashboardPage() {
       const status = getAttendanceStatus(log)
       if (statusFilter !== 'all' && status !== statusFilter) return false
 
-      if (searchQuery.trim()) {
+      if (deferredSearch.trim()) {
         const emp = employeeById.get(log.employeeId)
         const haystack = `${emp?.name ?? ''} ${emp?.employeeId ?? ''}`.toLowerCase()
-        if (!haystack.includes(searchQuery.trim().toLowerCase())) return false
+        if (!haystack.includes(deferredSearch.trim().toLowerCase())) return false
       }
 
       return true
     })
-  }, [tableLogs, statusFilter, searchQuery, employeeById])
+  }, [tableLogs, statusFilter, deferredSearch, employeeById])
 
   return (
     <div className="app-shell">

@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { Toaster } from 'react-hot-toast'
 import { AuthProvider } from '@/context/AuthContext'
@@ -7,22 +8,24 @@ import Background3D from '@/components/Background3D'
 import TiltController from '@/components/TiltController'
 import UpdatePrompt from '@/components/UpdatePrompt'
 import LoginPage from '@/pages/LoginPage'
-import EmployeeDashboardPage from '@/pages/EmployeeDashboardPage'
-import AdminDashboardPage from '@/pages/AdminDashboardPage'
-import ProfilePage from '@/pages/ProfilePage'
-import AttendanceHistoryPage from '@/pages/AttendanceHistoryPage'
-import EmployeeManagementPage from '@/pages/EmployeeManagementPage'
-import ReportsPage from '@/pages/ReportsPage'
-import AdminSettingsPage from '@/pages/AdminSettingsPage'
-import AdminLiveTrackingPage from '@/pages/AdminLiveTrackingPage'
-import RouteReplayPage from '@/pages/RouteReplayPage'
-import VehicleManagementPage from '@/pages/VehicleManagementPage'
-import TravelClaimPage from '@/pages/TravelClaimPage'
-import AdminClaimsQueuePage from '@/pages/AdminClaimsQueuePage'
-import AdminPayrollPage from '@/pages/AdminPayrollPage'
-import AdminExpensesPage from '@/pages/AdminExpensesPage'
-import TravelReportsPage from '@/pages/TravelReportsPage'
-import DataReviewQueuePage from '@/pages/DataReviewQueuePage'
+
+// Each page is its own download, fetched only when opened (keeps first load small on mobile data).
+const EmployeeDashboardPage = lazy(() => import('@/pages/EmployeeDashboardPage'))
+const AdminDashboardPage = lazy(() => import('@/pages/AdminDashboardPage'))
+const ProfilePage = lazy(() => import('@/pages/ProfilePage'))
+const AttendanceHistoryPage = lazy(() => import('@/pages/AttendanceHistoryPage'))
+const EmployeeManagementPage = lazy(() => import('@/pages/EmployeeManagementPage'))
+const ReportsPage = lazy(() => import('@/pages/ReportsPage'))
+const AdminSettingsPage = lazy(() => import('@/pages/AdminSettingsPage'))
+const AdminLiveTrackingPage = lazy(() => import('@/pages/AdminLiveTrackingPage'))
+const RouteReplayPage = lazy(() => import('@/pages/RouteReplayPage'))
+const VehicleManagementPage = lazy(() => import('@/pages/VehicleManagementPage'))
+const TravelClaimPage = lazy(() => import('@/pages/TravelClaimPage'))
+const AdminClaimsQueuePage = lazy(() => import('@/pages/AdminClaimsQueuePage'))
+const AdminPayrollPage = lazy(() => import('@/pages/AdminPayrollPage'))
+const AdminExpensesPage = lazy(() => import('@/pages/AdminExpensesPage'))
+const TravelReportsPage = lazy(() => import('@/pages/TravelReportsPage'))
+const DataReviewQueuePage = lazy(() => import('@/pages/DataReviewQueuePage'))
 
 function App() {
   return (
@@ -34,6 +37,13 @@ function App() {
           <TiltController />
           <Toaster position="top-center" />
           <UpdatePrompt />
+          <Suspense
+            fallback={
+              <div className="flex min-h-screen items-center justify-center" role="status" aria-label="Loading">
+                <div className="h-8 w-8 animate-spin rounded-full border-4 border-slate-200 border-t-brand-600" />
+              </div>
+            }
+          >
           <Routes>
             <Route path="/login" element={<LoginPage />} />
 
@@ -193,6 +203,7 @@ function App() {
             <Route path="/" element={<Navigate to="/login" replace />} />
             <Route path="*" element={<Navigate to="/login" replace />} />
           </Routes>
+          </Suspense>
         </AuthProvider>
       </BrowserRouter>
     </ErrorBoundary>

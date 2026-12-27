@@ -13,7 +13,7 @@ export function useLatestBuild(): number {
     if (!INSTALLED_BUILD) return
     function check() {
       if (document.visibilityState !== 'visible') return
-      fetch(`${RELEASES}/version.json?t=${Date.now()}`, { cache: 'no-store' })
+      fetch(`${RELEASES}/version.json?t=${Date.now()}`, { cache: 'no-store', signal: AbortSignal.timeout(8000) })
         .then((res) => (res.ok ? res.json() : null))
         .then((data) => {
           if (typeof data?.build === 'number') setLatest(data.build)
