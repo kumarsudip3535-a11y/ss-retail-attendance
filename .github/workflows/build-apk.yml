@@ -106,6 +106,6 @@ jobs:
             echo "APK unchanged, nothing to commit."
           else
             git commit -m "Auto-build: update Android APK"
-            git pull --rebase
+            git pull --rebase --autostash
             git push
           fi
