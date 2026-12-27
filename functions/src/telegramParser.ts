@@ -11,7 +11,7 @@ export type Entry =
 export type Parsed = { ok: true; dateKey: string; entries: Entry[] } | { ok: false; error: string }
 
 const CATEGORIES = ['petrol', 'diesel', 'food', 'travel', 'toll', 'parking', 'material', 'expense', 'other']
-const FILLER = new Set(['rs', 'inr', 'rupees', 'rupaye', 'and', 'aur', 'is', 'ko', 'ne', 'ka', 'ke', 'liya', 'diya', 'today', 'aaj', 'hai', 'tha', 'for', 'make', 'mark', 'on'])
+const FILLER = new Set(['rs', 'inr', 'rupees', 'rupaye', 'and', 'aur', 'is', 'ko', 'ne', 'ka', 'ke', 'liya', 'diya', 'today', 'aaj', 'hai', 'tha', 'for', 'make', 'mark', 'on', 'employees', 'staff'])
 
 const MONTH = 'january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sept|sep|oct|nov|dec'
 const monthNumber = (name: string) => ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'].indexOf(name.slice(0, 3)) + 1
@@ -42,6 +42,22 @@ export function isStaffListRequest(text: string): boolean {
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 export function parseMessage(line: string, people: Person[], today: string): Parsed {
+  const parts = line.split(/\b(?:except|accept)\b/i)
+  if (parts.length === 1) return parseLine(line, people, today)
+  const bad: Parsed = { ok: false, error: 'Write it like: everyone absent except Mamta' }
+  if (parts.length > 2 || !/\b(all|everyone|everybody|sab)\b/i.test(parts[0])) return bad
+  // The part after "except" must be names only, or nothing is saved.
+  const left = parseLine(`${parts[1]} present`, people, today)
+  if (!left.ok) return left
+  if (left.dateKey !== today || left.entries.some((e) => e.kind !== 'present') || /\b(all|everyone|everybody|sab|yesterday|today)\b/i.test(parts[1])) return bad
+  const main = parseLine(parts[0], people, today)
+  if (!main.ok) return main
+  if (main.entries.some((e) => e.kind !== 'present' && e.kind !== 'absent')) return bad
+  const skip = new Set(left.entries.map((e) => e.person.id))
+  return { ...main, entries: main.entries.filter((e) => !skip.has(e.person.id)) }
+}
+
+function parseLine(line: string, people: Person[], today: string): Parsed {
   let text = ' ' + line.toLowerCase().replace(/₹/g, ' ').replace(/(\d),(?=\d{2,3}\b)/g, '$1').replace(/[,;:=+&.-]+/g, ' ') + ' '
   text = text.replace(/\s+/g, ' ')
   const take = (re: RegExp) => {
@@ -83,7 +99,7 @@ export function parseMessage(line: string, people: Person[], today: string): Par
     if (matches.length > 1) return { ok: false, error: `More than one "${word}". Type the full name.` }
     if (matches.length === 1 && take(new RegExp(` ${esc(word)} `))) found.push(matches[0])
   }
-  const everyone = !found.length && !!take(/ (all|sab) /)
+  const everyone = !found.length && !!take(/ (all|everyone|everybody|sab) /)
   if (everyone) found.push(...people)
   if (!found.length) return { ok: false, error: `I could not find an employee name. I know: ${people.map((p) => p.name).join(', ') || 'nobody'}` }
 
