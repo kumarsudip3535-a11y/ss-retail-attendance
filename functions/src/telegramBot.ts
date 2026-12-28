@@ -13,6 +13,7 @@ const botToken = defineSecret('TELEGRAM_BOT_TOKEN')
 const webhookSecret = defineSecret('TELEGRAM_WEBHOOK_SECRET')
 const ownerId = defineSecret('TELEGRAM_OWNER_ID')
 const geminiKey = defineSecret('GEMINI_API_KEY')
+const claudeKey = defineSecret('ANTHROPIC_API_KEY')
 
 const HELP = `Type one employee per line:
 Ramesh present
@@ -189,7 +190,7 @@ async function undo(chatId: string): Promise<string> {
 }
 
 export const telegramBot = onRequest(
-  { region: 'us-central1', invoker: 'public', maxInstances: 1, concurrency: 1, secrets: [botToken, webhookSecret, ownerId, geminiKey] },
+  { region: 'us-central1', invoker: 'public', maxInstances: 1, concurrency: 1, secrets: [botToken, webhookSecret, ownerId, geminiKey, claudeKey] },
   async (req, res) => {
     if (req.get('X-Telegram-Bot-Api-Secret-Token') !== webhookSecret.value().trim()) {
       res.sendStatus(403)
@@ -271,7 +272,7 @@ export const telegramBot = onRequest(
             let answer
             let aiProblem = ''
             try {
-              answer = await askGemini(text, staff, today, geminiKey.value().trim())
+              answer = await askGemini(text, staff, today, geminiKey.value().trim(), claudeKey.value().trim())
             } catch (error) {
               logger.error('telegramBot Gemini failed', error)
               // Show the real reason (HTTP status of each model) so it can be fixed, not guessed.
