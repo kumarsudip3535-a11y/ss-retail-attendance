@@ -269,13 +269,16 @@ export const telegramBot = onRequest(
             await reply(await saveAll(items, chatId, message.message_id, staff))
           } else {
             let answer
+            let aiProblem = ''
             try {
               answer = await askGemini(text, staff, today, geminiKey.value().trim())
             } catch (error) {
               logger.error('telegramBot Gemini failed', error)
+              // Show the real reason (HTTP status of each model) so it can be fixed, not guessed.
+              aiProblem = (error instanceof Error ? error.message : String(error)).replace(/\s+/g, ' ').slice(0, 350)
             }
             const why = parsed.map((p) => (p.ok ? '' : p.error)).filter(Boolean)[0]
-            if (!answer) await reply(`Nothing saved. The AI is not reachable right now. ${why}`)
+            if (!answer) await reply(`Nothing saved. The AI is not reachable right now. ${why}${aiProblem ? `\n\nReason: ${aiProblem}` : ''}`)
             else if (answer.action === 'staff') await reply(staffList(staff))
             else if (answer.action === 'report') await reply(await report(staff, answer.month))
             else if (answer.action === 'payroll') await reply(await payroll(staff, answer.month, today))

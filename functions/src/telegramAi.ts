@@ -4,6 +4,8 @@
 import { parseMessage, type Person, type Entry } from './telegramParser'
 
 export const MODEL = 'gemini-3.5-flash-lite'
+/** Tried in order if the main model is busy, rate-limited or unavailable. */
+const FALLBACK_MODELS = ['gemini-2.5-flash-lite', 'gemini-2.5-flash']
 const CATEGORIES = ['petrol', 'diesel', 'food', 'travel', 'toll', 'parking', 'material', 'expense', 'other']
 
 export type Action =
@@ -101,8 +103,8 @@ export function readAnswer(json: string, people: Person[], today: string): Actio
   return { action: 'entries', items }
 }
 
-export async function askGemini(text: string, people: Person[], today: string, apiKey: string): Promise<Action> {
-  const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`, {
+async function callGemini(model: string, text: string, people: Person[], today: string, apiKey: string): Promise<string> {
+  const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
     body: JSON.stringify({
@@ -110,10 +112,32 @@ export async function askGemini(text: string, people: Person[], today: string, a
       contents: [{ role: 'user', parts: [{ text: maskNames(text, people) }] }],
       generationConfig: { responseMimeType: 'application/json', temperature: 0 },
     }),
-    signal: AbortSignal.timeout(20000),
+    signal: AbortSignal.timeout(15000),
   })
-  if (!response.ok) throw new Error(`Gemini ${response.status}: ${(await response.text()).slice(0, 300)}`)
+  if (!response.ok) throw new Error(`${model} HTTP ${response.status}: ${(await response.text()).slice(0, 200)}`)
   const body: any = await response.json()
-  const out = (body.candidates?.[0]?.content?.parts ?? []).map((p: any) => p.text ?? '').join('')
-  return readAnswer(out, people, today)
+  return (body.candidates?.[0]?.content?.parts ?? []).map((p: any) => p.text ?? '').join('')
+}
+
+/**
+ * Asks Gemini. A busy or rate-limited answer is retried once, then the next
+ * model is tried. If every attempt fails, the error names each model and its
+ * HTTP status so the owner can see the real reason.
+ */
+export async function askGemini(text: string, people: Person[], today: string, apiKey: string): Promise<Action> {
+  const problems: string[] = []
+  for (const model of [MODEL, ...FALLBACK_MODELS]) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        return readAnswer(await callGemini(model, text, people, today, apiKey), people, today)
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error)
+        problems.push(message)
+        const retryable = /HTTP (429|500|502|503|504)\b|timeout|aborted/i.test(message)
+        if (!retryable) break // e.g. 400/403/404: a retry will not help, go to the next model
+        await new Promise((resolve) => setTimeout(resolve, 1500))
+      }
+    }
+  }
+  throw new Error(problems.join(' | '))
 }
